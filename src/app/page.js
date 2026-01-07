@@ -47,6 +47,8 @@ export default function Home() {
     showAddress: false,
     showTagline: false,
     showCustomLinks: false,
+    spamSafeMode: false,
+    textOnlyMode: false,
   };
 
   // Always start with default values to prevent hydration mismatch
@@ -65,7 +67,8 @@ export default function Home() {
     if (savedForm) {
       try {
         const parsed = JSON.parse(savedForm);
-        setForm(parsed);
+        // Merge with defaults to ensure new fields have default values
+        setForm({ ...defaultForm, ...parsed });
       } catch {
         // Keep default if parsing fails
       }
@@ -74,7 +77,8 @@ export default function Home() {
     if (savedSettings) {
       try {
         const parsed = JSON.parse(savedSettings);
-        setSettings(parsed);
+        // Merge with defaults to ensure new fields have default values
+        setSettings({ ...defaultSettings, ...parsed });
       } catch {
         // Keep default if parsing fails
       }
@@ -142,6 +146,8 @@ export default function Home() {
       showAddress,
       showTagline,
       showCustomLinks,
+      spamSafeMode,
+      textOnlyMode,
     } = settings;
 
     // Helper function to make URLs safe
@@ -159,6 +165,29 @@ export default function Home() {
       }
       // For other URLs, add https://
       return `https://${trimmedUrl}`;
+    };
+
+    // Helper function to convert Google Drive sharing links to direct image URLs
+    const makeImageUrl = (url) => {
+      if (!url || typeof url !== 'string') return '';
+      const trimmed = url.trim();
+      if (!trimmed) return '';
+
+      // Check if it's a Google Drive sharing link
+      // Format: https://drive.google.com/file/d/FILE_ID/view?usp=sharing
+      const driveMatch = trimmed.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+      if (driveMatch) {
+        const fileId = driveMatch[1];
+        return `https://drive.google.com/uc?export=view&id=${fileId}`;
+      }
+
+      // Check if it's already a direct Google Drive link
+      if (trimmed.includes('drive.google.com/uc?')) {
+        return trimmed;
+      }
+
+      // Return as-is for other URLs (Imgur, etc.)
+      return trimmed;
     };
 
     // Helper function for WhatsApp - converts phone number to wa.me link
@@ -212,37 +241,70 @@ export default function Home() {
       whatsapp: 'https://cdn.jsdelivr.net/gh/gauravghongde/social-icons@latest/PNG/Color/WhatsApp.png'
     };
 
-    if (safeFacebook) {
-      socialIcons.push(`<a href="${safeFacebook}" style="display:inline-block;text-decoration:none;margin-right:6px;vertical-align:middle;" target="_blank" rel="noopener noreferrer"><img src="${iconUrls.facebook}" alt="Facebook" width="24" height="24" style="display:block;border:0;"/></a>`);
-    }
-    if (safeLinkedin) {
-      socialIcons.push(`<a href="${safeLinkedin}" style="display:inline-block;text-decoration:none;margin-right:6px;vertical-align:middle;" target="_blank" rel="noopener noreferrer"><img src="${iconUrls.linkedin}" alt="LinkedIn" width="24" height="24" style="display:block;border:0;"/></a>`);
-    }
-    if (safeTwitter) {
-      socialIcons.push(`<a href="${safeTwitter}" style="display:inline-block;text-decoration:none;margin-right:6px;vertical-align:middle;" target="_blank" rel="noopener noreferrer"><img src="${iconUrls.twitter}" alt="Twitter" width="24" height="24" style="display:block;border:0;"/></a>`);
-    }
-    if (safeInstagram) {
-      socialIcons.push(`<a href="${safeInstagram}" style="display:inline-block;text-decoration:none;margin-right:6px;vertical-align:middle;" target="_blank" rel="noopener noreferrer"><img src="${iconUrls.instagram}" alt="Instagram" width="24" height="24" style="display:block;border:0;"/></a>`);
-    }
-    if (safeGithub && safeGithub.length > 0) {
-      socialIcons.push(`<a href="${safeGithub}" style="display:inline-block;text-decoration:none;margin-right:6px;vertical-align:middle;" target="_blank" rel="noopener noreferrer"><img src="${iconUrls.github}" alt="GitHub" width="24" height="24" style="display:block;border:0;"/></a>`);
-    }
-    if (safeYoutube) {
-      socialIcons.push(`<a href="${safeYoutube}" style="display:inline-block;text-decoration:none;margin-right:6px;vertical-align:middle;" target="_blank" rel="noopener noreferrer"><img src="${iconUrls.youtube}" alt="YouTube" width="24" height="24" style="display:block;border:0;"/></a>`);
-    }
-    if (safeWhatsapp) {
-      socialIcons.push(`<a href="${safeWhatsapp}" style="display:inline-block;text-decoration:none;margin-right:6px;vertical-align:middle;" target="_blank" rel="noopener noreferrer"><img src="${iconUrls.whatsapp}" alt="WhatsApp" width="24" height="24" style="display:block;border:0;"/></a>`);
+    // In spam-safe mode, only show LinkedIn and WhatsApp (max 2 icons)
+    if (spamSafeMode) {
+      if (safeLinkedin) {
+        socialIcons.push(`<a href="${safeLinkedin}" style="display:inline-block;text-decoration:none;margin-right:6px;vertical-align:middle;" target="_blank" rel="noopener noreferrer"><img src="${iconUrls.linkedin}" alt="LinkedIn" width="24" height="24" style="display:block;border:0;"/></a>`);
+      }
+      if (safeWhatsapp) {
+        socialIcons.push(`<a href="${safeWhatsapp}" style="display:inline-block;text-decoration:none;margin-right:6px;vertical-align:middle;" target="_blank" rel="noopener noreferrer"><img src="${iconUrls.whatsapp}" alt="WhatsApp" width="24" height="24" style="display:block;border:0;"/></a>`);
+      }
+    } else {
+      // Normal mode - show all icons
+      if (safeFacebook) {
+        socialIcons.push(`<a href="${safeFacebook}" style="display:inline-block;text-decoration:none;margin-right:6px;vertical-align:middle;" target="_blank" rel="noopener noreferrer"><img src="${iconUrls.facebook}" alt="Facebook" width="24" height="24" style="display:block;border:0;"/></a>`);
+      }
+      if (safeLinkedin) {
+        socialIcons.push(`<a href="${safeLinkedin}" style="display:inline-block;text-decoration:none;margin-right:6px;vertical-align:middle;" target="_blank" rel="noopener noreferrer"><img src="${iconUrls.linkedin}" alt="LinkedIn" width="24" height="24" style="display:block;border:0;"/></a>`);
+      }
+      if (safeTwitter) {
+        socialIcons.push(`<a href="${safeTwitter}" style="display:inline-block;text-decoration:none;margin-right:6px;vertical-align:middle;" target="_blank" rel="noopener noreferrer"><img src="${iconUrls.twitter}" alt="Twitter" width="24" height="24" style="display:block;border:0;"/></a>`);
+      }
+      if (safeInstagram) {
+        socialIcons.push(`<a href="${safeInstagram}" style="display:inline-block;text-decoration:none;margin-right:6px;vertical-align:middle;" target="_blank" rel="noopener noreferrer"><img src="${iconUrls.instagram}" alt="Instagram" width="24" height="24" style="display:block;border:0;"/></a>`);
+      }
+      if (safeGithub && safeGithub.length > 0) {
+        socialIcons.push(`<a href="${safeGithub}" style="display:inline-block;text-decoration:none;margin-right:6px;vertical-align:middle;" target="_blank" rel="noopener noreferrer"><img src="${iconUrls.github}" alt="GitHub" width="24" height="24" style="display:block;border:0;"/></a>`);
+      }
+      if (safeYoutube) {
+        socialIcons.push(`<a href="${safeYoutube}" style="display:inline-block;text-decoration:none;margin-right:6px;vertical-align:middle;" target="_blank" rel="noopener noreferrer"><img src="${iconUrls.youtube}" alt="YouTube" width="24" height="24" style="display:block;border:0;"/></a>`);
+      }
+      if (safeWhatsapp) {
+        socialIcons.push(`<a href="${safeWhatsapp}" style="display:inline-block;text-decoration:none;margin-right:6px;vertical-align:middle;" target="_blank" rel="noopener noreferrer"><img src="${iconUrls.whatsapp}" alt="WhatsApp" width="24" height="24" style="display:block;border:0;"/></a>`);
+      }
     }
 
     const nameSize = Math.max(parseInt(fontSize) + 2, 14);
     const profileSizeNum = parseInt(profileSize);
 
+    // Convert Google Drive links to direct image URLs
+    const safeImageUrl = makeImageUrl(imageUrl);
+
+    // Text-only mode: No images, minimal HTML, maximum deliverability
+    if (textOnlyMode) {
+      return `
+<table cellpadding="0" cellspacing="0" style="font-family:${fontFamily};font-size:${fontSize}px;line-height:1.5;color:${textColor};">
+  <tr>
+    <td style="vertical-align:middle;">
+      <div style="font-size:${nameSize}px;font-weight:bold;color:${nameColor};line-height:1.3;margin:0;padding:0;">${fullName}</div>
+      ${jobTitle ? `<div style="font-size:${fontSize}px;color:${textColor};line-height:1.4;margin:2px 0 0 0;padding:0;">${jobTitle}</div>` : ""}
+      ${company ? `<div style="font-size:${fontSize}px;color:${textColor};line-height:1.4;margin:2px 0 0 0;padding:0;">${company}</div>` : ""}
+      ${phone ? `<div style="font-size:${fontSize}px;color:${textColor};line-height:1.4;margin:4px 0 0 0;padding:0;">Phone: ${phone}</div>` : ""}
+      ${safeWebsite ? `<div style="font-size:${fontSize}px;color:${textColor};line-height:1.4;margin:0;padding:0;">Web: ${website}</div>` : ""}
+      ${safeLinkedin ? `<div style="font-size:${fontSize}px;color:${textColor};line-height:1.4;margin:0;padding:0;">LinkedIn: ${linkedin}</div>` : ""}
+      ${safeWhatsapp ? `<div style="font-size:${fontSize}px;color:${textColor};line-height:1.4;margin:0;padding:0;">WhatsApp: ${whatsapp}</div>` : ""}
+    </td>
+  </tr>
+</table>
+`.trim();
+    }
+
     return `
 <table cellpadding="0" cellspacing="0" style="font-family:${fontFamily};font-size:${fontSize}px;line-height:1.5;color:${textColor};">
   <tr>
     <td style="padding-right:14px;vertical-align:middle;">
-      ${imageUrl
-        ? `<img src="${imageUrl}" alt="${fullName}" width="${profileSizeNum}" height="${profileSizeNum}" style="border-radius:9999px;display:block;object-fit:cover;">`
+      ${safeImageUrl
+        ? `<img src="${safeImageUrl}" alt="${fullName}" width="${profileSizeNum}" height="${profileSizeNum}" style="border-radius:9999px;display:block;object-fit:cover;">`
         : ""
       }
     </td>
@@ -283,7 +345,8 @@ export default function Home() {
             </div>`
         : ""
       }
-      ${socialIcons.length > 0 ? `<div style="margin-top:6px;padding:0;line-height:1;">${socialIcons.join('')}</div>` : ""}
+      ${socialIcons.length > 0 && !spamSafeMode ? `<div style="margin-top:6px;padding:0;line-height:1;">${socialIcons.join('')}</div>` : ""}
+      ${socialIcons.length > 0 && spamSafeMode ? `<div style="margin-top:6px;padding:0;line-height:1;">${socialIcons.join('')}</div>` : ""}
     </td>
   </tr>
 </table>
@@ -440,6 +503,32 @@ export default function Home() {
               <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">Additional Content</h3>
 
               <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">Spam-Safe Mode</label>
+                    <p className="text-xs text-zinc-500 dark:text-zinc-500 mt-0.5">Reduces links to avoid spam filters (LinkedIn + WhatsApp only)</p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={settings.spamSafeMode}
+                    onChange={handleSettingChange("spamSafeMode")}
+                    className="h-4 w-4 rounded border-zinc-300 text-primary focus:ring-primary"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between">
+                  <div>
+                    <label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">Text-Only Mode</label>
+                    <p className="text-xs text-zinc-500 dark:text-zinc-500 mt-0.5">No images at all - maximum deliverability</p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={settings.textOnlyMode}
+                    onChange={handleSettingChange("textOnlyMode")}
+                    className="h-4 w-4 rounded border-zinc-300 text-primary focus:ring-primary"
+                  />
+                </div>
+
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">Show Email</label>
                   <input
